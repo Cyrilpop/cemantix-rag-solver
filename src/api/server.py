@@ -431,6 +431,14 @@ def start_api_server(
     """
     global _manager
     _manager = GameManager(store, persist=persist)
+
+    # Initialisation et rattrapage idempotent de la base de données (DDL, JSON -> SQL, RAG -> hints)
+    try:
+        from ..services.hints import bootstrap_database
+        bootstrap_database(store)
+    except Exception as e:
+        log(f"⚠️  [API] Erreur bootstrap base de données : {e}")
+
     should_publish_seo = persist if publish_seo is None else publish_seo
     if should_publish_seo:
         from ..services.seo import ensure_seo_published
