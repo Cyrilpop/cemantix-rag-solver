@@ -60,8 +60,55 @@ class TestHistoriqueBorne(unittest.TestCase):
         self.assertEqual(len(daily.get_all_daily_puzzles(limit=0)), 7)
 
     def test_la_trajectory_revient_decodee(self):
-        lignes = daily.get_all_daily_puzzles(limit=1)
+        lignes = daily.get_all_daily_puzzles(limit=1, include_trajectory=True)
         self.assertEqual(lignes[0]["trajectory"], [{"step": 1}])
+
+    def test_la_trajectory_est_omise_par_defaut(self):
+        lignes = daily.get_all_daily_puzzles(limit=1)
+        self.assertEqual(lignes[0]["trajectory"], [])
+
+    def test_get_daily_puzzle_inclut_la_trajectory(self):
+        entry = daily.get_daily_puzzle("2026-01-07")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry["trajectory"], [{"step": 1}])
+
+    def test_has_solved_today_syncs_missing_entry_to_db(self):
+        """Si l'entrée existe dans l'historique JSON mais manque en base, has_solved_today la persiste."""
+        from src.services.daemon import has_solved_today
+        db.execute("DELETE FROM daily_puzzles WHERE date = '2026-01-08';")
+        self.assertIsNone(daily.get_daily_puzzle("2026-01-08"))
+
+        sample_history = [
+            {
+                "date": "2026-01-08",
+                "puzzle": 108,
+                "word": "synchronise",
+                "tries": 12,
+                "win": True,
+                "trajectory": [{"step": 1, "word": "test"}],
+            }
+        ]
+        solved, entry = has_solved_today(sample_history, "2026-01-08")
+        self.assertTrue(solved)
+        self.assertIsNotNone(entry)
+
+        # Vérifie la présence désormais en base
+        db_entry = daily.get_daily_puzzle("2026-01-08")
+        self.assertIsNotNone(db_entry)
+        self.assertEqual(db_entry["word"], "synchronise")
+        self.assertEqual(db_entry["tries"], 12)
+
+    def test_build_web_data_current_trajectory_loaded_while_history_omits_it(self):
+        """build_web_data charge la trajectoire pour current mais la laisse vide dans history."""
+        from src.services import build_web_data
+        data = build_web_data()
+        self.assertIsNotNone(data["current"])
+        self.assertEqual(data["current"]["date"], "2026-01-07")
+        # Le mot du jour a sa trajectoire complète pour consultation
+        self.assertEqual(data["current"]["trajectory"], [{"step": 1}])
+        # L'historique global a sa trajectoire omise (PERF-04)
+        for h in data["history"]:
+            self.assertEqual(h["trajectory"], [])
 
 
 if __name__ == "__main__":

@@ -191,6 +191,13 @@ def has_solved_today(history: list, today_str: str) -> tuple[bool, dict | None]:
     if history:
         for entry in history:
             if entry.get("date") == today_str and entry.get("win") is True:
+                # S'assurer que le puzzle résolu est également présent en base PostgreSQL
+                try:
+                    from ..db import get_daily_puzzle, save_daily_puzzle
+                    if not get_daily_puzzle(today_str):
+                        save_daily_puzzle(entry)
+                except Exception:
+                    pass
                 return True, entry
         return False, None
 

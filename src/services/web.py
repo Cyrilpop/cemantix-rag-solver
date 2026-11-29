@@ -57,7 +57,7 @@ def build_web_data(
         puzzle_date = str(current.get("date") or "")
         if puzzle_date:
             try:
-                from ..db import get_daily_ai_hints
+                from ..db import get_daily_ai_hints, get_daily_puzzle
                 raw_hints = get_daily_ai_hints(puzzle_date)
                 cleaned_hints = []
                 for h in (raw_hints or []):
@@ -70,6 +70,12 @@ def build_web_data(
                         "is_revealed": bool(h.get("is_revealed")),
                     })
                 current["ai_hints"] = cleaned_hints
+
+                # Trajectoire complète pour le puzzle du jour affiché (PERF-04)
+                if not current.get("trajectory"):
+                    full_p = get_daily_puzzle(puzzle_date)
+                    if full_p and full_p.get("trajectory"):
+                        current["trajectory"] = full_p["trajectory"]
             except Exception:
                 current["ai_hints"] = []
 

@@ -258,7 +258,7 @@ def get_history_summary() -> Optional[dict]:
 
 def get_all_daily_puzzles(
     limit: Optional[int] = None,
-    include_trajectory: bool = True,
+    include_trajectory: bool = False,
 ) -> list[dict]:
     """Récupère l'historique des résolutions quotidiennes, du plus récent au plus ancien.
 
@@ -270,7 +270,21 @@ def get_all_daily_puzzles(
         limit = HISTORY_DEFAULT_LIMIT
 
     is_sqlite = db.get_engine_type() == "sqlite"
-    cols = "*" if include_trajectory else ("date, puzzle_id, secret_word, tries_count, attempts_count, source, duration_seconds, win, top_guesses, '[]' as trajectory, is_revealed, solved_at" if is_sqlite else "date, puzzle_id, secret_word, tries_count, attempts_count, source, duration_seconds, win, top_guesses, '[]'::jsonb as trajectory, is_revealed, solved_at")
+    cols = (
+        "*"
+        if include_trajectory
+        else (
+            "date, puzzle_id, secret_word, tries_count, attempts_count, source, "
+            "duration_seconds, win, top_guesses, '[]' as trajectory, is_revealed, "
+            "google_indexed_at, indexnow_indexed_at, solved_at"
+            if is_sqlite
+            else (
+                "date, puzzle_id, secret_word, tries_count, attempts_count, source, "
+                "duration_seconds, win, top_guesses, '[]'::jsonb as trajectory, is_revealed, "
+                "google_indexed_at, indexnow_indexed_at, solved_at"
+            )
+        )
+    )
 
     if limit and limit > 0:
         rows = db.fetch_all(
